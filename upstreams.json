@@ -1,0 +1,17 @@
+{
+  "brave": {
+    "commit": "f86113be156df2728634820d8b53fbda6d7da84f",
+    "exclude_prefixes": [
+      "brave-"
+    ],
+    "license": "MPL-2.0",
+    "ref": "master",
+    "repo": "https://github.com/brave/adblock-resources"
+  },
+  "ubo": {
+    "commit": "6e0acf8de00de87d8982f14ae58a4fdcab258b19",
+    "license": "GPL-3.0-or-later",
+    "repo": "https://github.com/gorhill/uBlock",
+    "tag": "1.78.2"
+  }
+}

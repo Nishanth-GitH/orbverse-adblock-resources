@@ -1,0 +1,20 @@
+This repository combines parts under different licences. Full texts are in
+LICENSES/.
+
+* scripts/, tests/, validate/, .github/, orbverse/, README.md and the other
+  files written for Orbverse: Mozilla Public License 2.0 (LICENSES/MPL-2.0.txt).
+  Copyright 2026 The Orbverse Project.
+
+* Published resources that come from uBlock Origin
+  (https://github.com/gorhill/uBlock — scriptlets in src/js/resources/ and
+  redirect resources in src/web_accessible_resources/): GNU General Public
+  License v3.0 or later (LICENSES/GPL-3.0.txt).
+  Copyright (C) 2014-present Raymond Hill and contributors.
+
+* Published resources that come from Brave's adblock-resources
+  (https://github.com/brave/adblock-resources): Mozilla Public License 2.0
+  (LICENSES/MPL-2.0.txt). Copyright Brave Software and contributors.
+
+The exact upstream commits of every published bundle are recorded in
+upstreams.json (main branch) and manifest.json (dist branch). The upstream
+code is not stored in this repository; the build fetches it at those commits.

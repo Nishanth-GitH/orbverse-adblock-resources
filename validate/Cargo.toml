@@ -1,0 +1,15 @@
+[package]
+name = "orbverse-resources-validate"
+version = "0.1.0"
+edition = "2021"
+publish = false
+license = "MPL-2.0"
+description = "Loads resources.json into adblock-rust (the same version the browser ships) and checks it."
+
+[dependencies]
+# Keep in step with the adblock crate vendored in the Orbverse browser.
+adblock = { version = "=0.14.0", default-features = false, features = ["full-regex-handling", "embedded-domain-resolver"] }
+serde_json = "1"
+
+[profile.release]
+debug = false

@@ -1,0 +1,162 @@
+name: Build, sign and publish resources
+
+# Builds resources.json (uBO scriptlets + redirects, Brave resources, Orbverse
+# fixes), validates it with adblock-rust, signs it with Ed25519 and publishes
+# it to the `dist` branch, served anonymously at
+#   https://raw.githubusercontent.com/<owner>/orbverse-adblock-resources/dist/resources.signed
+# (needs the repository to be public).
+#
+# Schedule: every 6 hours (the browser refreshes resources every 6 h and the
+# plan wants YouTube fixes picked up at least that often). Each scheduled run
+# first moves the upstream pins (newest stable uBO tag, Brave head) and
+# commits the change to main, so every upstream code change is a commit.
+#
+# Quick fix: Actions > this workflow > Run workflow. Optionally give a uBO tag
+# (e.g. a beta with an urgent scriptlet fix). The new bundle is live on the
+# dist branch within minutes; browsers pick it up at their next 6-hourly check
+# or with "Update now".
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+    inputs:
+      ubo_tag:
+        description: "uBO tag to pin (empty = newest stable release)"
+        required: false
+        default: ""
+      update_upstreams:
+        description: "Move upstream pins before building"
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish-resources
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 1
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+
+      - name: Install Python dependencies
+        run: python -m pip install --disable-pip-version-check -r requirements.txt
+
+      - name: Unit tests
+        run: python -m unittest discover -s tests -v
+
+      - name: Move upstream pins
+        if: >-
+          github.event_name == 'schedule' ||
+          (github.event_name == 'workflow_dispatch' && inputs.update_upstreams)
+        env:
+          UBO_TAG: ${{ inputs.ubo_tag }}
+        run: |
+          python scripts/update_upstreams.py ${UBO_TAG:+--ubo-tag "$UBO_TAG"} | tee pins.txt
+          if [ "$(tail -n1 pins.txt)" = "changed" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add upstreams.json
+            git commit -q -m "Update upstream pins" -m "$(head -n -1 pins.txt)"
+            git push origin HEAD:main
+          fi
+
+      - name: Build resources.json
+        run: python scripts/build_resources.py --out build | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            validate/target
+          key: validate-${{ runner.os }}-${{ hashFiles('validate/Cargo.lock', 'validate/src/**') }}
+
+      - name: Validate with adblock-rust
+        run: |
+          cargo build --release --locked --manifest-path validate/Cargo.toml
+          validate/target/release/orbverse-resources-validate build/resources.json
+
+      - name: Sign
+        id: sign
+        env:
+          ORBVERSE_RESOURCES_SIGNING_KEY: ${{ secrets.ORBVERSE_RESOURCES_SIGNING_KEY }}
+        run: |
+          if [ -z "$ORBVERSE_RESOURCES_SIGNING_KEY" ] || [ ! -f keys/resources-ed25519.pub ]; then
+            echo "::warning::Signing skipped: set the ORBVERSE_RESOURCES_SIGNING_KEY secret and commit keys/resources-ed25519.pub (see README). Nothing is published."
+            echo "Signing skipped: no key configured. Nothing published." >> "$GITHUB_STEP_SUMMARY"
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          python scripts/sign_bundle.py check-key
+          python scripts/sign_bundle.py sign --payload build/resources.json --out-dir build
+          echo "signed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Verify signature with the committed public key
+        if: steps.sign.outputs.signed == 'true'
+        run: python scripts/sign_bundle.py verify --signed build/resources.signed --payload build/resources.json
+
+      - name: Publish to the dist branch
+        id: publish
+        if: steps.sign.outputs.signed == 'true' && github.ref == 'refs/heads/main'
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git ls-remote --exit-code origin refs/heads/dist >/dev/null; then
+            git fetch -q --depth 1 origin dist
+            git worktree add -q -B dist ../dist FETCH_HEAD
+          else
+            git worktree add -q --detach ../dist
+            git -C ../dist checkout -q --orphan dist
+            git -C ../dist rm -rfq .
+          fi
+          python scripts/diff_bundles.py ../dist/resources.json build/resources.json >> "$GITHUB_STEP_SUMMARY"
+          cp build/resources.signed build/resources.json build/resources.json.sig build/manifest.json ../dist/
+          rm -rf ../dist/LICENSES && cp -r LICENSES ../dist/LICENSES
+          cp dist-README.md ../dist/README.md
+          cp keys/resources-ed25519.pub ../dist/
+          cd ../dist
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Bundle unchanged; nothing to publish." >> "$GITHUB_STEP_SUMMARY"
+          else
+            git commit -q -m "Publish resources $(python3 -c 'import json;m=json.load(open("manifest.json"));print("uBO", m["sources"]["ubo"]["tag"], "sha256", m["payload_sha256"][:12])')" \
+              -m "Built from ${GITHUB_SHA} by ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+            git push -q origin dist
+            echo "Published to the dist branch." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Check anonymous download
+        if: steps.publish.outcome == 'success'
+        run: |
+          url="https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/dist/resources.signed"
+          want=$(python3 -c 'import json;print(json.load(open("build/manifest.json"))["payload_sha256"])')
+          # raw.githubusercontent.com caches for up to 5 minutes.
+          for i in $(seq 1 20); do
+            if curl -fsS -o downloaded.signed "$url" &&
+               python scripts/sign_bundle.py verify --signed downloaded.signed >/dev/null &&
+               [ "$(tail -c +1 downloaded.signed | python3 -c 'import sys,hashlib;b=sys.stdin.buffer.read();print(hashlib.sha256(b.split(b"\n",2)[2]).hexdigest())')" = "$want" ]; then
+              echo "Anonymous download OK: $url" | tee -a "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            sleep 30
+          done
+          echo "::warning::$url is not (yet) serving the new bundle anonymously. Is the repository public?"
