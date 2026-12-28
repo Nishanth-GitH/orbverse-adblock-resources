@@ -1,0 +1,49 @@
+{
+  "format": "orbverse-signed-v1",
+  "payload": "resources.json",
+  "payload_bytes": 3532663,
+  "payload_sha256": "e71fd650192475377e8932afe2d6ad1cb2a9f67c365d53ec44ff4c35bff84937",
+  "report": {
+    "aliases_dropped": [],
+    "brave_skipped_duplicate": [
+      "fundingchoices-reject.js",
+      "transcend-reject.js"
+    ],
+    "brave_skipped_excluded": [
+      "brave-auto-pip.js",
+      "brave-disable-pageview-api.js",
+      "brave-fix.js",
+      "brave-google-maps-fix.js",
+      "brave-video-bg-play-update.js",
+      "brave-video-bg-play.js",
+      "brave-youtube-navigation-fix.js",
+      "brave-youtube-playback-speed-fix.js",
+      "brave-youtube-theater-fix.js",
+      "brave-yt-sabr-fix.js"
+    ],
+    "counts": {
+      "brave": 56,
+      "ubo": 204
+    },
+    "orbverse_overrides": []
+  },
+  "resource_count": 260,
+  "sources": {
+    "brave": {
+      "commit": "f86113be156df2728634820d8b53fbda6d7da84f",
+      "license": "MPL-2.0",
+      "ref": "master",
+      "repo": "https://github.com/brave/adblock-resources"
+    },
+    "orbverse": {
+      "license": "MPL-2.0",
+      "path": "orbverse/"
+    },
+    "ubo": {
+      "commit": "6e0acf8de00de87d8982f14ae58a4fdcab258b19",
+      "license": "GPL-3.0-or-later",
+      "repo": "https://github.com/gorhill/uBlock",
+      "tag": "1.78.2"
+    }
+  }
+}
