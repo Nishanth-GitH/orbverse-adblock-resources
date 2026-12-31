@@ -1,6 +1,6 @@
 {
   "brave": {
-    "commit": "f86113be156df2728634820d8b53fbda6d7da84f",
+    "commit": "3044ebecc9a1e36d4606c22228b81e77f1ba4eef",
     "exclude_prefixes": [
       "brave-"
     ],
