@@ -1,8 +1,8 @@
 {
   "format": "orbverse-signed-v1",
   "payload": "resources.json",
-  "payload_bytes": 3532663,
-  "payload_sha256": "e71fd650192475377e8932afe2d6ad1cb2a9f67c365d53ec44ff4c35bff84937",
+  "payload_bytes": 3740084,
+  "payload_sha256": "bcf8bc578cff5544136cab4e674c959a25f5ff95d6ff7a13a0914809e45b8a7d",
   "report": {
     "aliases_dropped": [],
     "brave_skipped_duplicate": [
@@ -22,15 +22,15 @@
       "brave-yt-sabr-fix.js"
     ],
     "counts": {
-      "brave": 56,
+      "brave": 59,
       "ubo": 204
     },
     "orbverse_overrides": []
   },
-  "resource_count": 260,
+  "resource_count": 263,
   "sources": {
     "brave": {
-      "commit": "f86113be156df2728634820d8b53fbda6d7da84f",
+      "commit": "3044ebecc9a1e36d4606c22228b81e77f1ba4eef",
       "license": "MPL-2.0",
       "ref": "master",
       "repo": "https://github.com/brave/adblock-resources"
